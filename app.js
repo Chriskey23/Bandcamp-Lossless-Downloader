@@ -1,4 +1,4 @@
-const DATABASE_NAME = "bandcamp-owner-backup";
+const DATABASE_NAME = "bandcamp-flac-downloader";
 const STORE_NAME = "tracks";
 const form = document.querySelector("#track-form");
 const status = document.querySelector("#status");
@@ -86,7 +86,7 @@ async function archiveBandcampTrack(track, format, button) {
   bandcampStatus.textContent = `Lade ${track.title} ins lokale Archiv …`;
   try {
     const query = new URLSearchParams({
-      url: format.url,
+      token: format.token,
       filename: bandcampFilename(track, format.extension)
     });
     const response = await fetch(`/api/download?${query}`);
@@ -132,17 +132,17 @@ function renderBandcampResults(result) {
 
     if (track.formats.length === 0) {
       const unavailable = document.createElement("p");
-      unavailable.textContent = "Kein Player-Audio verfügbar";
+      unavailable.textContent = "Kein verlustfreier offizieller Download verfügbar";
       actions.append(unavailable);
     } else {
       for (const format of track.formats) {
         const downloadButton = document.createElement("button");
         downloadButton.type = "button";
         downloadButton.className = "download-format";
-        downloadButton.textContent = `Direkt laden · ${format.formatId}`;
+        downloadButton.textContent = `${format.formatId} direkt laden`;
         downloadButton.addEventListener("click", () => {
           const filename = bandcampFilename(track, format.extension);
-          const query = new URLSearchParams({ url: format.url, filename });
+          const query = new URLSearchParams({ token: format.token, filename });
           window.location.assign(`/api/download?${query}`);
         });
         const archiveButton = document.createElement("button");

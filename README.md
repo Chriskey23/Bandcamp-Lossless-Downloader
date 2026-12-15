@@ -1,17 +1,22 @@
-# Bandcamp Owner Backup
+# Bandcamp FLAC Downloader
 
-A small local app for backing up your own Bandcamp tracks and keeping a browser-based archive of audio masters.
+A local app for downloading only lossless formats officially exposed by Bandcamp and archiving authorized audio files.
 
 ## Use
 
-1. Install Python 3 if it is not already available.
-2. Run `python3 server.py` from this directory.
-3. Open `http://127.0.0.1:8765/`.
-4. Paste a Bandcamp track or album URL and choose a player format to save it, or add your own source audio files to the local archive.
-5. Use **Backup als ZIP laden** to save archived files and their metadata in one ZIP.
+### Windows
 
-The app runs only on localhost and does not upload files to a third-party server. The resolver reads Bandcamp's page data and retrieves audio files exposed by the Bandcamp player. These are not necessarily the original files or full-quality downloads. For the original master, use the official artist/download flow or add your own source file. Browser storage can be cleared or limited, so download the ZIP regularly. Use it only for content you own or are authorized to archive.
+Download `BandcampFLACDownloader.exe` from the latest GitHub Release and run it. It opens the local app in your browser.
+
+### Run from source
+
+1. Install Python 3.
+2. Run `python server.py` from this directory.
+3. Paste a Bandcamp track or album URL. Only official lossless downloads (such as FLAC, WAV, or AIFF) are offered; MP3 and player streams are never used.
+4. Save downloads to the local browser archive, then use **Backup als ZIP laden** to export the archived files and metadata.
+
+The app runs only on localhost and does not upload files to a third-party server. It follows Bandcamp's official full-download page and exposes only lossless formats. If Bandcamp has no official lossless download for a title, the app will not offer a fallback or convert a stream. The local browser archive can be cleared or limited, so download the ZIP regularly. Use it only for content you own or are authorized to archive.
 
 ## Development
 
-No external Python packages or frontend build step are required. The server validates Bandcamp/CDN hosts and rejects cross-origin API requests.
+No external Python packages or frontend build step are required to run from source. The server validates Bandcamp/CDN hosts and rejects cross-origin API requests.

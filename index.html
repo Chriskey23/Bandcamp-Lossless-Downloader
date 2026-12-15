@@ -5,14 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#171717">
     <link rel="icon" href="data:,">
-    <title>Bandcamp Owner Backup</title>
+    <title>Bandcamp FLAC Downloader</title>
     <link rel="stylesheet" href="style.css">
   </head>
   <body>
     <main>
       <header>
         <p class="eyebrow">LOKALES MUSIKARCHIV</p>
-        <h1>Dein Musik-Backup</h1>
+        <h1>Bandcamp FLAC Downloader</h1>
         <p class="intro">Sichere Audiodateien und Metadaten direkt in diesem Browser. Die Dateien werden nicht an einen Drittanbieter hochgeladen.</p>
       </header>
 
@@ -44,7 +44,7 @@
 
       <section class="panel bandcamp-panel" aria-labelledby="bandcamp-heading">
         <h2 id="bandcamp-heading">Bandcamp-Fallback</h2>
-        <p class="panel-copy">Füge einen Track- oder Album-Link ein. Die App sucht die im Bandcamp-Player verfügbaren Audioformate und lädt sie auf dein Gerät.</p>
+        <p class="panel-copy">Füge einen Track- oder Album-Link ein. Angeboten werden nur offizielle verlustfreie Downloads wie FLAC, WAV oder AIFF – keine Player-Streams oder MP3s.</p>
         <form id="bandcamp-form">
           <label class="wide">
             Bandcamp-Track- oder Album-URL
@@ -54,7 +54,7 @@
         </form>
         <p id="bandcamp-status" class="status" role="status" aria-live="polite"></p>
         <ul id="bandcamp-results" class="track-list"></ul>
-        <p class="fine-print">Wenn kein offizieller Download angeboten wird, kann die App nur die im Player verfügbaren Stream-Dateien sichern. Das ist nicht zwingend die Originaldatei oder Vollqualität.</p>
+        <p class="fine-print">Wenn Bandcamp für einen Titel keinen verlustfreien Download bereitstellt, wird keine Datei angeboten. Ein Player-Stream kann nicht in Originalqualität umgewandelt werden.</p>
       </section>
 
       <section class="library" aria-labelledby="library-heading">
