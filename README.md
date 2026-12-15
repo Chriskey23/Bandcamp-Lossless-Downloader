@@ -1,22 +1,23 @@
 # Bandcamp Lossless Downloader
 
-A local downloader for official Bandcamp lossless files such as FLAC, WAV, AIFF, and ALAC. It never falls back to MP3 or player streams, and can archive authorized audio files locally.
+A small local Windows app for discovering and downloading official lossless Bandcamp files.
 
 ## Use
 
 ### Windows
 
-Download `BandcampLosslessDownloader.exe` from the latest GitHub Release and run it. It opens the local app in your browser.
+Download and run `BandcampLosslessDownloader.exe` from the latest GitHub Release. It starts a local server and opens the app in your browser.
+
+Paste a track or album URL into **Bandcamp URL**. Results appear automatically after the link is entered. Choose an available lossless format for each track; files are saved directly to your Windows **Downloads** folder by default. Use **Ordner ändern** to choose another folder.
 
 ### Run from source
 
 1. Install Python 3.
 2. Run `python server.py` from this directory.
-3. Paste a Bandcamp track or album URL. Only official lossless downloads (such as FLAC, WAV, or AIFF) are offered; MP3 and player streams are never used.
-4. Save downloads to the local browser archive, then use **Backup als ZIP laden** to export the archived files and metadata.
+3. Use the same URL and download flow as the Windows app.
 
-The app runs only on localhost and does not upload files to a third-party server. It follows Bandcamp's official full-download page and exposes only lossless formats. If Bandcamp has no official lossless download for a title, the app will not offer a fallback or convert a stream. The local browser archive can be cleared or limited, so download the ZIP regularly. Use it only for content you own or are authorized to archive.
+The app runs only on localhost and saves downloads directly to the configured local folder. It only offers formats provided through Bandcamp's official full-download page, such as FLAC, WAV, AIFF, or ALAC. If an official lossless file is unavailable, no MP3 or player-stream fallback is offered. Use it only for content you own or are authorized to download.
 
 ## Development
 
-No external Python packages or frontend build step are required to run from source. The server validates Bandcamp/CDN hosts and rejects cross-origin API requests.
+No external Python packages or frontend build step are required to run from source. The server validates Bandcamp/CDN hosts and rejects cross-origin API requests. The Windows executable is built by the tagged GitHub Actions release workflow.

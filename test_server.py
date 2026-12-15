@@ -1,12 +1,17 @@
 import html
 import json
+import tempfile
 import unittest
-from unittest.mock import patch
+from email.message import Message
+from io import BytesIO
+from pathlib import Path
+from unittest.mock import MagicMock, patch
 
 from server import (
     RequestError,
     parse_tralbum,
     resolve_bandcamp_page,
+    save_lossless_download,
     upgrade_to_https,
     validate_remote_url,
 )
@@ -114,6 +119,73 @@ class ParseTralbumTests(unittest.TestCase):
             "token": "local-token",
         }])
         self.assertFalse(result["tracks"][0]["losslessUnavailable"])
+
+
+class DownloadDirectoryTests(unittest.TestCase):
+    def test_saves_lossless_download_to_configured_directory_without_overwrite(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            settings_file = root / "settings.json"
+            download_directory = root / "My Music"
+            download_directory.mkdir()
+            settings_file.write_text(
+                json.dumps({"download_directory": str(download_directory)}),
+                encoding="utf-8",
+            )
+
+            headers = Message()
+            headers["Content-Type"] = "audio/flac"
+            def response_factory():
+                response = BytesIO(b"fLaC" + b"\x00" * 24)
+                response.headers = headers
+                response.geturl = lambda: "https://t4.bcbits.com/download/test"
+                return response
+
+            opener = MagicMock()
+            opener.open.side_effect = lambda *args, **kwargs: response_factory()
+
+            with (
+                patch("server._settings_file", return_value=settings_file),
+                patch("server._download_url_for_token", return_value="https://t4.bcbits.com/download/test"),
+                patch("server._opener", return_value=opener),
+            ):
+                first = save_lossless_download("first-token", "Artist - Song.flac")
+                second = save_lossless_download("second-token", "Artist - Song.flac")
+
+            self.assertEqual(Path(first["path"]).parent, download_directory)
+            self.assertEqual(Path(first["path"]).name, "Artist - Song.flac")
+            self.assertEqual(Path(second["path"]).name, "Artist - Song (1).flac")
+            self.assertTrue(Path(first["path"]).read_bytes().startswith(b"fLaC"))
+
+    def test_rejects_audio_that_does_not_match_the_lossless_extension(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            settings_file = root / "settings.json"
+            settings_file.write_text(
+                json.dumps({"download_directory": str(root)}),
+                encoding="utf-8",
+            )
+            headers = Message()
+            headers["Content-Type"] = "audio/mpeg"
+            def response_factory():
+                response = BytesIO(b"ID3" + b"\x00" * 24)
+                response.headers = headers
+                response.geturl = lambda: "https://t4.bcbits.com/download/test"
+                return response
+
+            opener = MagicMock()
+            opener.open.side_effect = lambda *args, **kwargs: response_factory()
+
+            with (
+                patch("server._settings_file", return_value=settings_file),
+                patch("server._download_url_for_token", return_value="https://t4.bcbits.com/download/test"),
+                patch("server._opener", return_value=opener),
+                self.assertRaises(RequestError),
+            ):
+                save_lossless_download("token", "Song.flac")
+
+            self.assertEqual(list(root.glob("*.flac")), [])
+            self.assertEqual(list(root.glob("*.part")), [])
 
 
 if __name__ == "__main__":

@@ -11,65 +11,37 @@
   <body>
     <main>
       <header>
-        <p class="eyebrow">LOKALES MUSIKARCHIV</p>
+        <p class="eyebrow">LOSSLESS MUSIKDOWNLOAD</p>
         <h1>Bandcamp Lossless Downloader</h1>
-        <p class="intro">Sichere Audiodateien und Metadaten direkt in diesem Browser. Die Dateien werden nicht an einen Drittanbieter hochgeladen.</p>
+        <p class="intro">Füge einen Bandcamp-Link ein. Verfügbare verlustfreie Downloads werden automatisch angezeigt.</p>
       </header>
 
-      <section class="panel" aria-labelledby="add-heading">
-        <h2 id="add-heading">Tracks sichern</h2>
-        <form id="track-form">
-          <div class="fields">
-            <label>
-              Künstlername
-              <input name="artist" autocomplete="organization" required>
-            </label>
-            <label>
-              Album / Release
-              <input name="release" autocomplete="off">
-            </label>
-            <label class="wide">
-              Bandcamp-URL (optional)
-              <input name="sourceUrl" type="url" placeholder="https://artist.bandcamp.com/album/...">
-            </label>
-            <label class="wide">
-              Original-Audiodateien
-              <input name="files" type="file" accept="audio/*,.wav,.flac,.aiff,.aif,.mp3,.ogg,.m4a" multiple required>
-            </label>
-          </div>
-          <button type="submit">Dateien lokal sichern</button>
-        </form>
+      <section class="panel" aria-labelledby="download-heading">
+        <h2 id="download-heading">Tracks/Alben runterladen</h2>
+        <label class="url-field">
+          Bandcamp URL
+          <input id="bandcamp-url" type="url" autocomplete="url" placeholder="https://artist.bandcamp.com/album/release">
+        </label>
         <p id="status" class="status" role="status" aria-live="polite"></p>
-      </section>
-
-      <section class="panel bandcamp-panel" aria-labelledby="bandcamp-heading">
-        <h2 id="bandcamp-heading">Bandcamp-Fallback</h2>
-        <p class="panel-copy">Füge einen Track- oder Album-Link ein. Angeboten werden nur offizielle verlustfreie Downloads wie FLAC, WAV oder AIFF – keine Player-Streams oder MP3s.</p>
-        <form id="bandcamp-form">
-          <label class="wide">
-            Bandcamp-Track- oder Album-URL
-            <input id="bandcamp-url" name="url" type="url" placeholder="https://artist.bandcamp.com/album/release" required>
-          </label>
-          <button type="submit">Bandcamp-Seite prüfen</button>
-        </form>
-        <p id="bandcamp-status" class="status" role="status" aria-live="polite"></p>
-        <ul id="bandcamp-results" class="track-list"></ul>
-        <p class="fine-print">Wenn Bandcamp für einen Titel keinen verlustfreien Download bereitstellt, wird keine Datei angeboten. Ein Player-Stream kann nicht in Originalqualität umgewandelt werden.</p>
-      </section>
-
-      <section class="library" aria-labelledby="library-heading">
-        <div class="library-heading">
-          <div>
-            <p class="eyebrow">DIESES GERÄT</p>
-            <h2 id="library-heading">Gesicherte Tracks</h2>
-          </div>
-          <button id="export-button" class="secondary" type="button" disabled>Backup als ZIP laden</button>
-        </div>
-        <p id="empty-state" class="empty">Noch keine Dateien gesichert.</p>
+        <div id="release-summary" class="release-summary" hidden></div>
         <ul id="track-list" class="track-list"></ul>
+        <p class="fine-print">Es werden ausschließlich offizielle verlustfreie Formate wie FLAC, WAV, AIFF oder ALAC angeboten. Ohne offiziellen Download gibt es keinen Stream- oder MP3-Fallback.</p>
       </section>
+
+      <section class="panel options" aria-labelledby="options-heading">
+        <div class="options-heading">
+          <div>
+            <p class="eyebrow">OPTIONEN</p>
+            <h2 id="options-heading">Download-Speicherort</h2>
+          </div>
+          <button id="choose-directory" class="secondary" type="button">Ordner ändern</button>
+        </div>
+        <p id="download-directory" class="directory" aria-live="polite">Downloads</p>
+        <p class="fine-print">Standardmäßig werden Dateien im Downloads-Ordner gespeichert.</p>
+      </section>
+
       <footer>
-        <p>Nur für Dateien, die du besitzt oder sichern darfst. Browserdaten können gelöscht werden; erstelle deshalb regelmäßig ein ZIP-Backup.</p>
+        <p>Downloads werden direkt auf diesem Gerät gespeichert. Es werden nur Inhalte abgerufen, für die du berechtigt bist.</p>
       </footer>
     </main>
     <script src="app.js"></script>

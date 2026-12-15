@@ -3,8 +3,12 @@
 
 import argparse
 import json
+import os
 import re
 import secrets
+import shutil
+import sys
+import tempfile
 import threading
 import time
 import webbrowser
@@ -12,18 +16,19 @@ from html.parser import HTMLParser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.error import HTTPError, URLError
-from urllib.parse import parse_qs, parse_qsl, quote, urlencode, urljoin, urlsplit, urlunsplit
+from urllib.parse import parse_qs, parse_qsl, urlencode, urljoin, urlsplit, urlunsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 PAGE_DOMAINS = ("bandcamp.com",)
 MEDIA_DOMAINS = ("bandcamp.com", "bcbits.com")
 MAX_PAGE_BYTES = 8 * 1024 * 1024
 MAX_REQUEST_BYTES = 64 * 1024
 USER_AGENT = "BandcampFLACDownloader/1.0 (local archive)"
-LOSSLESS_EXTENSIONS = {"flac", "wav", "aiff", "aif", "alac"}
+LOSSLESS_EXTENSIONS = {"flac", "wav", "aiff", "aif", "alac", "m4a"}
 DOWNLOAD_TOKEN_TTL = 15 * 60
+APP_DIRECTORY_NAME = "BandcampLosslessDownloader"
 DOWNLOADS = {}
 DOWNLOADS_LOCK = threading.Lock()
 
@@ -216,10 +221,158 @@ def _register_download(url):
 
 def _download_url_for_token(token):
     with DOWNLOADS_LOCK:
-        entry = DOWNLOADS.get(token)
+        entry = DOWNLOADS.pop(token, None)
     if entry is None or entry[0] <= time.monotonic():
         raise RequestError("Der Download-Link ist abgelaufen. Prüfe die Bandcamp-Seite erneut.")
     return entry[1]
+
+
+def _settings_file():
+    if os.name == "nt":
+        base = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local"))
+    else:
+        base = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
+    return base / APP_DIRECTORY_NAME / "settings.json"
+
+
+def _default_download_directory():
+    return Path.home() / "Downloads"
+
+
+def get_download_directory():
+    settings_path = _settings_file()
+    if settings_path.exists():
+        try:
+            data = json.loads(settings_path.read_text(encoding="utf-8"))
+            directory = Path(data["download_directory"]).expanduser()
+        except (OSError, KeyError, TypeError, json.JSONDecodeError) as error:
+            raise RequestError("Die Download-Einstellungen konnten nicht gelesen werden.") from error
+    else:
+        directory = _default_download_directory()
+    try:
+        directory.mkdir(parents=True, exist_ok=True)
+    except OSError as error:
+        raise RequestError(f"Download-Ordner kann nicht erstellt werden: {error}") from error
+    if not directory.is_dir():
+        raise RequestError("Der konfigurierte Download-Speicherort ist kein Ordner.")
+    return directory.resolve()
+
+
+def choose_download_directory():
+    try:
+        import tkinter as tk
+        from tkinter import filedialog
+    except ImportError as error:
+        raise RequestError(f"Ordnerauswahl ist nicht verfügbar: {error}") from error
+    try:
+        root = tk.Tk()
+        try:
+            root.withdraw()
+            root.attributes("-topmost", True)
+            selected = filedialog.askdirectory(
+                parent=root,
+                title="Download-Ordner wählen",
+                initialdir=str(get_download_directory()),
+                mustexist=True,
+            )
+        finally:
+            root.destroy()
+    except (OSError, RuntimeError, tk.TclError) as error:
+        raise RequestError(f"Ordnerauswahl ist nicht verfügbar: {error}") from error
+    if not selected:
+        return get_download_directory()
+
+    directory = Path(selected).resolve()
+    if not directory.is_dir():
+        raise RequestError("Der ausgewählte Download-Speicherort ist kein Ordner.")
+    settings_path = _settings_file()
+    try:
+        settings_path.parent.mkdir(parents=True, exist_ok=True)
+        settings_path.write_text(
+            json.dumps({"download_directory": str(directory)}, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+    except OSError as error:
+        raise RequestError(f"Download-Ordner konnte nicht gespeichert werden: {error}") from error
+    return directory
+
+
+def _unique_destination(directory, filename):
+    filename = _safe_filename(filename)
+    stem, suffix = Path(filename).stem, Path(filename).suffix
+    destination = directory / filename
+    counter = 1
+    while destination.exists():
+        destination = directory / f"{stem} ({counter}){suffix}"
+        counter += 1
+    return destination
+
+
+def _has_lossless_signature(path, extension):
+    with path.open("rb") as audio_file:
+        header = audio_file.read(12)
+    extension = extension.lower()
+    if extension == "flac":
+        return header.startswith(b"fLaC")
+    if extension == "wav":
+        return len(header) >= 12 and header[:4] in (b"RIFF", b"RF64") and header[8:12] == b"WAVE"
+    if extension in {"aiff", "aif"}:
+        return len(header) >= 12 and header[:4] == b"FORM" and header[8:12] in (b"AIFF", b"AIFC")
+    if extension in {"alac", "m4a"}:
+        return len(header) >= 8 and header[4:8] == b"ftyp"
+    return False
+
+
+def save_lossless_download(token, filename):
+    media_url = _download_url_for_token(token)
+    filename = _safe_filename(filename)
+    extension = Path(filename).suffix.lower().lstrip(".")
+    if extension not in LOSSLESS_EXTENSIONS:
+        raise RequestError("Nur offizielle verlustfreie Audioformate sind zugelassen.")
+
+    directory = get_download_directory()
+    temporary_path = None
+    try:
+        request = Request(media_url, headers={"User-Agent": USER_AGENT, "Accept-Encoding": "identity"})
+        with _opener(MEDIA_DOMAINS).open(request, timeout=30) as response:
+            validate_remote_url(response.geturl(), MEDIA_DOMAINS)
+            content_type = response.headers.get_content_type()
+            if not (content_type.startswith("audio/") or content_type == "application/octet-stream"):
+                raise RequestError("Bandcamp hat keine Audiodatei zurückgegeben.")
+            with tempfile.NamedTemporaryFile(
+                mode="wb",
+                prefix=".bandcamp-download-",
+                suffix=".part",
+                dir=directory,
+                delete=False,
+            ) as output:
+                temporary_path = Path(output.name)
+                shutil.copyfileobj(response, output, length=1024 * 1024)
+
+        if temporary_path.stat().st_size == 0 or not _has_lossless_signature(temporary_path, extension):
+            raise RequestError("Die heruntergeladene Datei passt nicht zum angeforderten verlustfreien Format.")
+
+        while True:
+            destination = _unique_destination(directory, filename)
+            try:
+                descriptor = os.open(destination, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o666)
+                break
+            except FileExistsError:
+                continue
+        try:
+            with os.fdopen(descriptor, "wb") as output, temporary_path.open("rb") as source:
+                shutil.copyfileobj(source, output, length=1024 * 1024)
+        except OSError:
+            destination.unlink(missing_ok=True)
+            raise
+        return {"path": str(destination), "size": destination.stat().st_size}
+    except RequestError:
+        raise
+    except (HTTPError, URLError, TimeoutError, OSError) as error:
+        raise RequestError(f"Download fehlgeschlagen: {error}") from error
+    finally:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
 
 
 def resolve_bandcamp_page(page_url):
@@ -272,6 +425,10 @@ def resolve_bandcamp_page(page_url):
 def _safe_filename(value):
     value = value.replace("\\", "_").replace("/", "_")
     value = re.sub(r"[\x00-\x1f<>:\"|?*]", "_", value).strip(" .")
+    if Path(value).stem.upper() in {"CON", "PRN", "AUX", "NUL"} or re.fullmatch(
+        r"(?:COM|LPT)[1-9]", Path(value).stem, re.IGNORECASE
+    ):
+        value = f"_{value}"
     return value[:180] or "bandcamp-track"
 
 
@@ -303,11 +460,19 @@ class BackupHandler(SimpleHTTPRequestHandler):
         return origin is None or origin == f"http://{self.headers.get('Host', '')}"
 
     def do_POST(self):
-        if urlsplit(self.path).path != "/api/resolve":
+        path = urlsplit(self.path).path
+        if path not in {"/api/resolve", "/api/settings/download-directory"}:
             self.send_error(404)
             return
         if not self._origin_is_local():
             self._send_json(403, {"error": "Cross-origin requests are not allowed."})
+            return
+        if path == "/api/settings/download-directory":
+            try:
+                directory = choose_download_directory()
+                self._send_json(200, {"directory": str(directory)})
+            except RequestError as error:
+                self._send_json(400, {"error": str(error)})
             return
         if self.headers.get_content_type() != "application/json":
             self._send_json(415, {"error": "Send the Bandcamp URL as JSON."})
@@ -330,6 +495,15 @@ class BackupHandler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         parsed = urlsplit(self.path)
+        if parsed.path == "/api/settings":
+            if not self._origin_is_local():
+                self._send_json(403, {"error": "Cross-origin requests are not allowed."})
+                return
+            try:
+                self._send_json(200, {"directory": str(get_download_directory())})
+            except RequestError as error:
+                self._send_json(500, {"error": str(error)})
+            return
         if parsed.path != "/api/download":
             return super().do_GET()
         if not self._origin_is_local():
@@ -338,35 +512,11 @@ class BackupHandler(SimpleHTTPRequestHandler):
         params = parse_qs(parsed.query)
         token = params.get("token", [""])[0]
         filename = _safe_filename(params.get("filename", ["bandcamp-track"])[0])
-        headers_sent = False
         try:
-            media_url = _download_url_for_token(token)
-            validate_remote_url(media_url, MEDIA_DOMAINS)
-            request = Request(media_url, headers={"User-Agent": USER_AGENT, "Accept-Encoding": "identity"})
-            with _opener(MEDIA_DOMAINS).open(request, timeout=30) as response:
-                validate_remote_url(response.geturl(), MEDIA_DOMAINS)
-                content_type = response.headers.get_content_type()
-                if not (content_type.startswith("audio/") or content_type == "application/octet-stream"):
-                    raise RequestError("The Bandcamp media endpoint did not return an audio file.")
-                self.send_response(200)
-                self.send_header("Content-Type", content_type)
-                self.send_header("Content-Disposition", f"attachment; filename*=UTF-8''{quote(filename)}")
-                self.send_header("Cache-Control", "no-store")
-                content_length = response.headers.get("Content-Length")
-                if content_length:
-                    self.send_header("Content-Length", content_length)
-                self.end_headers()
-                headers_sent = True
-                while chunk := response.read(64 * 1024):
-                    self.wfile.write(chunk)
-        except (RequestError, HTTPError, URLError, TimeoutError, ValueError, OSError) as error:
-            if headers_sent:
-                self.log_error("Audio stream interrupted: %s", error)
-            else:
-                try:
-                    self._send_json(400, {"error": str(error) or "The audio file could not be downloaded."})
-                except (BrokenPipeError, ConnectionResetError):
-                    pass
+            result = save_lossless_download(token, filename)
+            self._send_json(200, result)
+        except RequestError as error:
+            self._send_json(400, {"error": str(error)})
 
 
 def main():
