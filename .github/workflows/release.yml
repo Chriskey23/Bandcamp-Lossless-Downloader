@@ -22,6 +22,7 @@ jobs:
         run: >-
           pyinstaller --noconfirm --clean --onefile --console
           --name BandcampLosslessDownloader
+          --icon BandcampLosslessDownloader.ico
           --add-data "index.html;."
           --add-data "app.js;."
           --add-data "style.css;."
