@@ -21,7 +21,7 @@ jobs:
       - name: Build standalone executable
         run: >-
           pyinstaller --noconfirm --clean --onefile --console
-          --name BandcampFLACDownloader
+          --name BandcampLosslessDownloader
           --add-data "index.html;."
           --add-data "app.js;."
           --add-data "style.css;."
@@ -32,7 +32,7 @@ jobs:
           TAG_NAME: ${{ github.ref_name }}
         run: >-
           gh release create "$env:TAG_NAME"
-          dist/BandcampFLACDownloader.exe
-          --title "Bandcamp FLAC Downloader $env:TAG_NAME"
+          dist/BandcampLosslessDownloader.exe
+          --title "Bandcamp Lossless Downloader $env:TAG_NAME"
           --notes "Standalone Windows executable. Only official lossless Bandcamp downloads are offered."
           --verify-tag

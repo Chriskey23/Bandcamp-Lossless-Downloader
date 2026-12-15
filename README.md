@@ -1,12 +1,12 @@
-# Bandcamp FLAC Downloader
+# Bandcamp Lossless Downloader
 
-A local app for downloading only lossless formats officially exposed by Bandcamp and archiving authorized audio files.
+A local downloader for official Bandcamp lossless files such as FLAC, WAV, AIFF, and ALAC. It never falls back to MP3 or player streams, and can archive authorized audio files locally.
 
 ## Use
 
 ### Windows
 
-Download `BandcampFLACDownloader.exe` from the latest GitHub Release and run it. It opens the local app in your browser.
+Download `BandcampLosslessDownloader.exe` from the latest GitHub Release and run it. It opens the local app in your browser.
 
 ### Run from source
 

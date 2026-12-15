@@ -370,12 +370,12 @@ class BackupHandler(SimpleHTTPRequestHandler):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Run the local Bandcamp FLAC Downloader.")
+    parser = argparse.ArgumentParser(description="Run the local Bandcamp Lossless Downloader.")
     parser.add_argument("--port", type=int, default=8765)
     args = parser.parse_args()
     server = ThreadingHTTPServer(("127.0.0.1", args.port), BackupHandler)
     address = f"http://127.0.0.1:{args.port}/"
-    print(f"Bandcamp FLAC Downloader is available at {address}")
+    print(f"Bandcamp Lossless Downloader is available at {address}")
     threading.Timer(0.8, webbrowser.open, args=(address,)).start()
     try:
         server.serve_forever()
