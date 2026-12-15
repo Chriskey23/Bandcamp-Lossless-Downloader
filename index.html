@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#171717">
+    <link rel="icon" href="data:,">
+    <title>Bandcamp Owner Backup</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <main>
+      <header>
+        <p class="eyebrow">LOKALES MUSIKARCHIV</p>
+        <h1>Dein Musik-Backup</h1>
+        <p class="intro">Sichere deine Originaldateien und Metadaten direkt in diesem Browser. Die Dateien werden nicht hochgeladen.</p>
+      </header>
+
+      <section class="panel" aria-labelledby="add-heading">
+        <h2 id="add-heading">Tracks sichern</h2>
+        <form id="track-form">
+          <div class="fields">
+            <label>
+              Künstlername
+              <input name="artist" autocomplete="organization" required>
+            </label>
+            <label>
+              Album / Release
+              <input name="release" autocomplete="off">
+            </label>
+            <label class="wide">
+              Bandcamp-URL (optional)
+              <input name="sourceUrl" type="url" placeholder="https://artist.bandcamp.com/album/...">
+            </label>
+            <label class="wide">
+              Original-Audiodateien
+              <input name="files" type="file" accept="audio/*,.wav,.flac,.aiff,.aif,.mp3,.ogg,.m4a" multiple required>
+            </label>
+          </div>
+          <button type="submit">Dateien lokal sichern</button>
+        </form>
+        <p id="status" class="status" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="library" aria-labelledby="library-heading">
+        <div class="library-heading">
+          <div>
+            <p class="eyebrow">DIESES GERÄT</p>
+            <h2 id="library-heading">Gesicherte Tracks</h2>
+          </div>
+          <button id="export-button" class="secondary" type="button" disabled>Backup als ZIP laden</button>
+        </div>
+        <p id="empty-state" class="empty">Noch keine Dateien gesichert.</p>
+        <ul id="track-list" class="track-list"></ul>
+      </section>
+      <footer>
+        <p>Nur für Dateien, die du besitzt oder sichern darfst. Dieses Archiv lädt nichts von Bandcamp herunter. Erstelle regelmäßig ein ZIP-Backup: Browserdaten können gelöscht werden.</p>
+      </footer>
+    </main>
+    <script src="app.js"></script>
+  </body>
+</html>
