@@ -5,6 +5,9 @@ const status = document.querySelector("#status");
 const trackList = document.querySelector("#track-list");
 const emptyState = document.querySelector("#empty-state");
 const exportButton = document.querySelector("#export-button");
+const bandcampForm = document.querySelector("#bandcamp-form");
+const bandcampStatus = document.querySelector("#bandcamp-status");
+const bandcampResults = document.querySelector("#bandcamp-results");
 
 function openDatabase() {
   return new Promise((resolve, reject) => {
@@ -63,6 +66,122 @@ function saveBlob(blob, filename) {
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+function formatDuration(seconds) {
+  if (typeof seconds !== "number" || !Number.isFinite(seconds)) return "";
+  const minutes = Math.floor(seconds / 60);
+  return `${minutes}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
+}
+
+function bandcampFilename(track, extension) {
+  const base = `${track.artist || "Bandcamp"} - ${track.title || "Track"}`
+    .replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_")
+    .trim()
+    .slice(0, 170) || "bandcamp-track";
+  return `${base}.${extension.replace(/[^a-z0-9]/gi, "") || "audio"}`;
+}
+
+async function archiveBandcampTrack(track, format, button) {
+  button.disabled = true;
+  bandcampStatus.textContent = `Lade ${track.title} ins lokale Archiv …`;
+  try {
+    const query = new URLSearchParams({
+      url: format.url,
+      filename: bandcampFilename(track, format.extension)
+    });
+    const response = await fetch(`/api/download?${query}`);
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.error || "Die Audiodatei konnte nicht geladen werden.");
+    }
+    const blob = await response.blob();
+    const fileName = bandcampFilename(track, format.extension);
+    await withStore("readwrite", (store) => store.add({
+      id: crypto.randomUUID(),
+      artist: track.artist || "Bandcamp",
+      release: track.album || "",
+      sourceUrl: track.sourceUrl || "",
+      fileName,
+      mimeType: blob.type || "application/octet-stream",
+      size: blob.size,
+      addedAt: Date.now(),
+      blob
+    }));
+    bandcampStatus.textContent = `${track.title} wurde im lokalen Archiv gesichert.`;
+    await renderTracks();
+  } catch (error) {
+    bandcampStatus.textContent = error.message || "Die Audiodatei konnte nicht im Archiv gesichert werden.";
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function renderBandcampResults(result) {
+  bandcampResults.replaceChildren();
+  for (const track of result.tracks) {
+    const item = document.createElement("li");
+    item.className = "track";
+    const details = document.createElement("div");
+    const title = document.createElement("h3");
+    title.textContent = track.title;
+    const metadata = document.createElement("p");
+    metadata.textContent = [track.artist, track.album, formatDuration(track.duration)].filter(Boolean).join(" · ");
+    details.append(title, metadata);
+    const actions = document.createElement("div");
+    actions.className = "track-actions";
+
+    if (track.formats.length === 0) {
+      const unavailable = document.createElement("p");
+      unavailable.textContent = "Kein Player-Audio verfügbar";
+      actions.append(unavailable);
+    } else {
+      for (const format of track.formats) {
+        const downloadButton = document.createElement("button");
+        downloadButton.type = "button";
+        downloadButton.className = "download-format";
+        downloadButton.textContent = `Direkt laden · ${format.formatId}`;
+        downloadButton.addEventListener("click", () => {
+          const filename = bandcampFilename(track, format.extension);
+          const query = new URLSearchParams({ url: format.url, filename });
+          window.location.assign(`/api/download?${query}`);
+        });
+        const archiveButton = document.createElement("button");
+        archiveButton.type = "button";
+        archiveButton.textContent = "Im Archiv sichern";
+        archiveButton.addEventListener("click", () => {
+          archiveBandcampTrack({ ...track, sourceUrl: result.pageUrl }, format, archiveButton);
+        });
+        actions.append(downloadButton, archiveButton);
+      }
+    }
+
+    item.append(details, actions);
+    bandcampResults.append(item);
+  }
+}
+
+bandcampForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const submitButton = bandcampForm.querySelector('button[type="submit"]');
+  submitButton.disabled = true;
+  bandcampResults.replaceChildren();
+  bandcampStatus.textContent = "Bandcamp-Seite wird geprüft …";
+  try {
+    const response = await fetch("/api/resolve", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url: bandcampForm.elements.url.value.trim() })
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "Die Bandcamp-Seite konnte nicht gelesen werden.");
+    renderBandcampResults(result);
+    bandcampStatus.textContent = `${result.tracks.length} Track(s) gefunden.`;
+  } catch (error) {
+    bandcampStatus.textContent = error.message || "Die Bandcamp-Seite konnte nicht gelesen werden.";
+  } finally {
+    submitButton.disabled = false;
+  }
+});
 
 function safePathSegment(value) {
   return value

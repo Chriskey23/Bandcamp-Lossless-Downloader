@@ -74,6 +74,28 @@ h2 {
   margin-bottom: 22px;
 }
 
+.panel-copy,
+.fine-print {
+  color: #b7b2a9;
+  line-height: 1.55;
+}
+
+.bandcamp-panel {
+  margin-top: 20px;
+}
+
+#bandcamp-form {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+}
+
+.fine-print {
+  margin: 14px 0 0;
+  color: #918a7f;
+  font-size: 0.82rem;
+}
+
 .fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -210,6 +232,7 @@ button:disabled {
 
 .track-actions {
   display: flex;
+  flex-wrap: wrap;
   flex: 0 0 auto;
   gap: 8px;
 }
@@ -218,6 +241,11 @@ button:disabled {
   min-height: 36px;
   padding: 0 11px;
   font-size: 0.82rem;
+}
+
+.track-actions .download-format {
+  border-color: #9c7436;
+  color: #f0c77e;
 }
 
 footer {
